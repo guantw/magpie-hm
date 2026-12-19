@@ -132,8 +132,11 @@ def conflict(paths, detail, preview):
     print(report, file=sys.stderr)
     if not preview:
         url = f'https://github.com/{REPO}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
+        guide = f"https://github.com/{REPO}/blob/nightly/build/ohos/README.md#resume-a-paused-nightly"
         issue = api("issues", "POST", title="HarmonyOS nightly rebase paused",
-                    body=f"{BLOCKED}\n{report}\n\n[Run]({url})\n\nResolve on nightly and close this issue to resume.",
+                    body=f"{BLOCKED}\n{report}\n\n[Run]({url}) · [Recovery instructions]({guide})\n\n"
+                         "Resolve on `nightly`. For the first Nightly after a release, include the "
+                         "release tag in its ancestry. Run `check` before closing this issue.",
                     assignees=[REPO.split("/")[0]])
         print(issue["html_url"])
     sys.exit(1)
@@ -166,10 +169,13 @@ def nightly_source(stable, previous, head, main, preview):
     # On the first run of a new cycle, start with the released branch.
     # Compare both lines to the frozen Weekly on the SAME upstream tree.
     # This retains fixes made on nightly while an older Weekly was tested.
-    if not stable or (previous and previous["base"] == tag(stable)):
+    # A maintainer can merge the release and main into nightly to resolve
+    # conflicts. Replaying the original release would hit them all over again.
+    if (not stable or (previous and previous["base"] == tag(stable)) or
+            git("merge-base", stable["commit"], head) == stable["commit"]):
         return replay(head, main, preview)
     released = replay(stable["commit"], main, preview)
-    if head == stable["commit"] or head == stable["start"]:
+    if head == stable["start"]:
         return released
     pending = replay(head, main, preview)
     start = replay(stable["start"], main, preview)
