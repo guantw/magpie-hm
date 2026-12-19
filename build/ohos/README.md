@@ -37,6 +37,86 @@ AppScope is for development. A local debug Profile must cover the target
 device and the requested ACLs.
 Do not distribute a device-bound debug HAP as a public installer.
 
+## HarmonyOS channels
+
+Use [HarmonyOS channels](../../.github/workflows/ohos-sync.yml) from
+the default branch, `nightly`. The public fork keeps `main` as an upstream
+mirror. All builds run on GitHub-hosted macOS ARM64 runners and publish
+unsigned HAPs. The [CI setup](ci-tools.sh) pins both download digests.
+The optional `OHOS_CLT_URL` variable supplies a Huawei CDN link to the
+same SDK if the public index is unavailable.
+
+| Operation | Source and result |
+| --- | --- |
+| `check` | Preview the rebase in the runner without pushing, building, opening issues or publishing. |
+| `candidate` | Prepare a draft from the selected `weekly-YYYYMMDD` branch head, including fixes. For the first release only, leave the source blank to build `nightly`. |
+| `publish` | Publish the approved draft by numeric ID, set Latest and start the new cycle's Nightly in the same run. |
+| `nightly` | At 04:17 UTC+8 daily, sync the mirror and rebase the port. Replace the previous pre-release after checking the new download. |
+| `weekly` | At 10:17 UTC+8 Saturday, rebuild the latest successful Nightly of this cycle from the past seven days. Retain the dated branch, tag and ordinary release. |
+
+Scheduled builds wait for the first manual publication. Keep Issues
+enabled for conflict reports. A failed rebase leaves the published
+Nightly in place. Resolve the paths on `nightly`, preserving release
+fixes and pending port changes, then close the tracking issue to resume.
+The mirror can advance during the pause. Retry a missed Weekly manually
+with `weekly` before the next Saturday. If the week has no eligible
+Nightly, fix the build and rerun `nightly` first.
+
+### Release a fixed Weekly
+
+1. Pick any retained weekly branch. Add the fixes there, retaining its
+   original snapshot as an ancestor. Merge newer upstream changes or
+   pick individual fixes as needed. The original Weekly tag stays put.
+2. Run `candidate` with that branch name. The [build](../../.github/workflows/ohos-build.yml)
+   runs [compatibility checks](verify.sh), stages the release version,
+   and checks the launcher and private HNP. Find the draft and numeric
+   ID in the Actions summary. Sign a copy for device use.
+3. If fixes are needed, update the branch and make another candidate.
+   Once satisfied, edit the draft on GitHub. Replace the placeholder
+   with HarmonyOS change bullets. Keep the hidden build metadata and
+   the original unsigned asset. Save as draft.
+4. Run `publish` with the approved draft ID. The [release job](release.py)
+   checks the commit and asset digest, then publishes that same file.
+   The next Nightly starts with the released fixes and reconciles any
+   pending adaptations against the retained Weekly snapshot.
+
+### Versions
+
+For cycle X, `0.1.X.0` is the manual release, `0.1.X.1` is the rolling
+Nightly and `0.1.X.2` onwards are the successive Weeklies. Each cycle
+reserves 10,000 version codes. The first release is `0.1.0.0`, starting
+above the existing development code 2. Candidate retries use fresh codes.
+The release title and About include build information separately from
+the version. Local unsigned builds without channel metadata use AppScope
+unchanged.
+
+## Porting rules
+
+- Start with the upstream entry point and its callers. Keep one gateway,
+  routing engine, plugin protocol and UI. Put ArkTS, C, packaging and
+  toolchain changes here. Keep Go platform implementations in tagged
+  `*_hap.go` files next to their package, with desktop defaults intact.
+- Use a narrow capability check or call in shared code. Keep the diff
+  local to the behavior it changes. Avoid formatting neighboring code,
+  duplicating upstream functions or scattering platform name checks.
+  The native window alone receives folder and app controls. A browser
+  on a loopback URL does not qualify by address alone.
+- For the large desktop update block, [assets.cjs](assets.cjs) wraps
+  the existing rows in a temporary Go embed overlay. Preserve the
+  upstream body. Require unique, ordered boundaries and check the
+  generated JavaScript. Never rewrite tracked files during a build.
+  Keep vendor patches next to the pinned dependency recipe and apply
+  them in staging. Stop on a mismatch.
+- Review the diff against the integrated upstream commit for every port
+  change. Explain any new shared hook, check its desktop fallback and
+  remove it when upstream supplies an equivalent. Never resolve future
+  conflicts by automatically selecting one side or dropping a test.
+- Run the compatibility checks and unsigned build. If upstream renames
+  a check, confirm the replacement covers the same behavior. Keep device
+  checks for the status bar, background operation and HNP execution
+  separate from host results. Preserve the bundle ID, private data paths
+  and ordinary sandbox. Assess new permissions separately.
+
 ## Plugin runtime
 
 The build [packages Bun](bun.py) at the version pinned in

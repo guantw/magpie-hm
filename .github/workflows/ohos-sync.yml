@@ -1,0 +1,95 @@
+name: HarmonyOS channels
+run-name: HarmonyOS ${{ inputs.operation || github.event.schedule }} ${{ inputs.weekly }}
+
+on:
+  schedule:
+    - cron: '17 20 * * *'  # 04:17 UTC+8
+    - cron: '17 2 * * 6'   # Saturday 10:17 UTC+8
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check runs a read-only rebase preview without building
+        type: choice
+        options: [check, nightly, weekly, candidate, publish]
+        default: check
+        required: true
+      weekly:
+        description: Candidate source (weekly-YYYYMMDD). Leave empty for the first release.
+        type: string
+      draft_id:
+        description: Only for publish. The approved candidate's numeric draft ID.
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ohos-channels
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'guantw/magpie-hm' && github.ref == 'refs/heads/nightly'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the exact revision and release cycle
+        id: plan
+        env:
+          OPERATION: ${{ inputs.operation || (github.event.schedule == '17 2 * * 6' && 'weekly' || 'nightly') }}
+          WEEKLY: ${{ inputs.weekly }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+          GH_TOKEN: ${{ github.token }}
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: python3 build/ohos/release.py "$OPERATION"
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.build && fromJSON(steps.plan.outputs.build).channel == 'Nightly'
+        with:
+          name: nightly-source
+          path: ${{ runner.temp }}/nightly.bundle
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build != ''
+    uses: ./.github/workflows/ohos-build.yml
+    with:
+      build: ${{ needs.plan.outputs.build }}
+
+  distribute:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        if: fromJSON(needs.plan.outputs.build).channel == 'Nightly'
+        with:
+          name: nightly-source
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-hap
+          path: ${{ runner.temp }}/hap
+      - name: Publish automatic builds or prepare a private release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OHOS_BUILD: ${{ needs.plan.outputs.build }}
+        run: python3 build/ohos/release.py finish
