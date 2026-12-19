@@ -1,0 +1,15 @@
+{
+  "string": [
+    { "name": "stopped", "value": "网关进程已停止。请重新打开 Magpie 启动网关。" },
+    { "name": "no_tray", "value": "状态栏不可用，关闭窗口会停止网关。" },
+    { "name": "local_folder", "value": "请选择本机文件夹。" },
+    { "name": "backups", "value": "Magpie 备份" },
+    { "name": "private_files", "value": "Magpie 文件" },
+    { "name": "parent_folder", "value": "返回上级" },
+    { "name": "folder_empty", "value": "此文件夹为空。" },
+    { "name": "no_backups", "value": "这个文件夹中还没有备份。" },
+    { "name": "save_as", "value": "另存为…" },
+    { "name": "file_error", "value": "无法访问该文件或文件夹。" },
+    { "name": "remote_error", "value": "无法打开远程窗口。" }
+  ]
+}

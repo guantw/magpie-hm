@@ -586,6 +586,31 @@ A chat reply cut partway through its stream names the host whose connection clos
 
 The last update look also feeds Installed after a restart. Its git waiting record supplies the row's head until `/api/plugins/git` answers, so the update bar, row Update and Update all paint without waiting on GitHub. A live head replaces that fallback; when it equals the installed commit, `PendingUpdates` omits the waiting record and the row, bar and dot go together. A slow or failed live ask leaves the local waiting state in place. Tests: `TestPluginsStateKeepsPendingGitUpdateWhenHeadCacheIsCold`, `TestGitWaitingFollowsTheCachedHead`, `plugin-update-pending-head.test.cjs`.
 
+## HarmonyOS PC
+
+The [native gateway](../../main_hap.go) sets `MAGPIE_BUN` to the executable
+beside the gateway in the private HNP. The external-Bun path skips downloads, fallback
+and independent updates. [The HAP command launcher](../../internal/plugin/command_hap.go)
+starts this executable through its packaged musl loader for version checks,
+package operations and the host. Other commands keep their original arguments.
+The Plugins page only reports the bundled runtime as available after it
+returns a version. A failed version probe is retried on the next read.
+The HAP reports loader launch errors and the result of an execute access
+check to HiLog. If the version probe starts but fails, it logs the exit
+code and signal. These diagnostics omit arguments, environment and output.
+The host still uses the gateway proxy and package operations use the
+download proxy.
+
+The [runtime build](../../build/ohos/bun.py) adds the network permission
+to Bun and its loader. The [HAP build](../../build/ohos/build.sh) puts
+both executables, the C++ runtime and the gateway into one private HNP.
+HarmonyOS installs and updates the files together. The gateway can use
+the package directly in the ordinary app sandbox.
+The private loader sets the close-on-exec flag on inherited descriptors
+with `fcntl`, since the app cannot issue Linux's `close_range` syscall.
+See [build and signing constraints](../../build/ohos/README.md#plugin-runtime)
+for the distinction between a successful install and a working plugin host.
+
 ## Constraints for fixes
 
 Determine ownership before choosing the fix location. A bug affecting a moved subscription usually needs a change in the community plugin. A built-in-only fix does not reach moved users.

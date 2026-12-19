@@ -283,7 +283,7 @@ const autoUpdatedFor = 3 * 24 * time.Hour
 
 type pluginsJSON struct {
 	Plugins []pluginEntryJSON `json:"plugins"`
-	Bun     bool              `json:"bun"` // Bun is here; adding the first plugin downloads it otherwise
+	Bun     bool              `json:"bun"` // A packaged runtime must also answer its version probe.
 	BunVer  string            `json:"bunVersion"`
 	Error   string            `json:"error,omitempty"` // the plugins couldn't be asked
 	// Picker is whether this magpie can show the system's folder picker:
@@ -319,6 +319,10 @@ func registryJSON() plugin.RegistryInUse {
 
 func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 	s := pluginsJSON{Plugins: []pluginEntryJSON{}, Bun: plugin.HasBun(), BunVer: plugin.BunInUse(), Movable: provider.MoveCandidates(), Picker: w != nil && !isWeb(w), Mirror: settings.Shared().ChinaMirror, Registry: registryJSON(), Leftovers: plugin.Leftovers(), JSRoutings: middleware.Routings()}
+	s.Picker = s.Picker || hasShell(w)
+	if nativeWindow != nil && s.BunVer == "" {
+		s.Bun = false
+	}
 	if s.Leftovers == nil {
 		s.Leftovers = []plugin.Leftover{}
 	}
@@ -329,7 +333,7 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 	idName := map[string]string{}
 	var tools []plugin.PluginTools
 	asked := false
-	if len(l.Plugins) > 0 && (plugin.Running() || plugin.HasBun()) {
+	if len(l.Plugins) > 0 && (plugin.Running() || s.Bun) {
 		loaded, err := plugin.Plugins(ctx)
 		if err != nil {
 			s.Error = err.Error()
@@ -982,7 +986,7 @@ func pluginRoutes(mux *http.ServeMux, w Windows) {
 	// a folder on this computer, from the system's picker; "" when the
 	// user cancels it
 	mux.HandleFunc("POST /api/plugins/choose", func(rw http.ResponseWriter, r *http.Request) {
-		dir, err := w.ChooseFolder("Choose a plugin folder")
+		dir, err := chooseDirectory(w, "plugin", "Choose a plugin folder")
 		if err != nil {
 			fail(rw, err)
 			return

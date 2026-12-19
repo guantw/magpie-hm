@@ -168,6 +168,7 @@ func whyDied(ctx context.Context, bun string, err error) error {
 // Windows or the processor won't load says so (wontLoad). Any other
 // error is given back as it is.
 func cantStart(bun string, err error) error {
+	logBunFailure(bun, err, false)
 	if ue := wontLoad(bun, err); ue != nil {
 		return ue
 	}

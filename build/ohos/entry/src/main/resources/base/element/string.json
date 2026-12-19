@@ -1,0 +1,15 @@
+{
+  "string": [
+    { "name": "stopped", "value": "The gateway process stopped. Reopen Magpie to start it again." },
+    { "name": "no_tray", "value": "The status bar is unavailable. Closing this window will stop the gateway." },
+    { "name": "local_folder", "value": "Choose a folder on this computer." },
+    { "name": "backups", "value": "Magpie backups" },
+    { "name": "private_files", "value": "Magpie files" },
+    { "name": "parent_folder", "value": "Up one level" },
+    { "name": "folder_empty", "value": "This folder is empty." },
+    { "name": "no_backups", "value": "No backups in this folder." },
+    { "name": "save_as", "value": "Save as…" },
+    { "name": "file_error", "value": "Could not access this file or folder." },
+    { "name": "remote_error", "value": "Could not open the remote window." }
+  ]
+}

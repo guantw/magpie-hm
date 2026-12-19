@@ -615,9 +615,10 @@
     if (op === "add" || op === "upgrade" || op === "move") {
       b.classList.add("busy");
       if (op === "move") b.classList.add("move");
-      b.append(el("span", "spin"), el("span", "", op === "move" ? t("Moving…") : op === "upgrade" ? t("Updating…") : mine?.bun ? t("Installing…") : t("Getting Bun…")));
+      const download = !mine?.bun && mine?.bunVersion !== "";
+      b.append(el("span", "spin"), el("span", "", op === "move" ? t("Moving…") : op === "upgrade" ? t("Updating…") : download ? t("Getting Bun…") : t("Installing…")));
       b.disabled = true;
-      if (!mine?.bun) b.title = t("Plugins run on Bun {v}, downloaded once", { v: mine?.bunVersion || "" });
+      if (download) b.title = t("Plugins run on Bun {v}, downloaded once", { v: mine?.bunVersion || "" });
       return b;
     }
     // not known yet whether it's installed, or whether npm has it: a
@@ -1352,6 +1353,7 @@
       return;
     }
     if (!mine) { body.append(skeleton(2)); return; }
+    if (!mine.bun && mine.bunVersion === "") body.append(el("p", "pm-empty", "Bun · " + t("Unavailable")));
     const es = mine.plugins || [];
     if (!es.length) {
       const none = el("div", "pm-none");

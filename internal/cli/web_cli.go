@@ -114,7 +114,7 @@ func webCmd(args []string) error {
 			fmt.Println(muted.Render("  to have the service serve this page itself: magpie daemon web on"))
 		}
 	}
-	printWeb(w)
+	reportWeb(w)
 	if open {
 		openInBrowser(w.Link)
 	}
@@ -141,6 +141,9 @@ func answers(addr string) bool {
 	c.Close()
 	return true
 }
+
+// The HarmonyOS window takes its sign-in link over a private socket.
+var reportWeb = printWeb
 
 // printWeb prints where a started page is, and what its link carries.
 func printWeb(w *gui.Web) {

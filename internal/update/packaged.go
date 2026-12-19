@@ -82,9 +82,20 @@ func (p *Packaged) Say() string {
 	return s
 }
 
+// Set at link time for a binary inside a signed application package.
+// Its owner stays the same even when the sandbox hides the install path.
+var bundleManager string
+
+// BundleManager names the owner of a signed application package. Its
+// version and releases are independent of the desktop update feed.
+func BundleManager() string { return bundleManager }
+
 // PackagedBy says which package manager installed exe (the running
 // binary, symlinks resolved), nil when none did.
 func PackagedBy(exe string) *Packaged {
+	if bundleManager != "" {
+		return &Packaged{Manager: bundleManager}
+	}
 	return packagedIn("/", runtime.GOOS, exe)
 }
 

@@ -1570,6 +1570,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		// once another answers in its place (visamzh on X), as after its
 		// own restart to update (backAsNew)
 		boot["version"] = Version
+		windowPrefs(w, boot)
 		// and the clock the system shows, 12 or 24 hours, which no webview
 		// tells the page (iXerol on X); a browser tab keeps its own
 		if !isWeb(w) {
@@ -2225,7 +2226,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	gatewayFixRoutes(mux)
 	gatewayPauseRoutes(mux)
 	gatewayModeRoutes(mux)
-	if !isWeb(w) {
+	if !isWeb(w) || hasShell(w) {
 		appPageRoutes(mux)
 		remoteRoutes(mux, w)
 	}

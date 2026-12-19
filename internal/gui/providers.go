@@ -5090,7 +5090,11 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			fail(rw, err)
 			return
 		}
-		dir := downloads()
+		dir, err := exportDirectory(w)
+		if err != nil {
+			fail(rw, err)
+			return
+		}
 		stamp := time.Now().Format("2006-01-02")
 		if in.Format == provider.ExportCLIProxy {
 			// one file an account, in a folder of their own

@@ -1,0 +1,40 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "mainElement": "EntryAbility",
+    "deviceTypes": ["2in1"],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "compressNativeLibs": true,
+    "extractNativeLibs": true,
+    "hnpPackages": [
+      { "package": "magpie.hnp", "type": "private" }
+    ],
+    "pages": "$profile:main_pages",
+    "abilities": [{
+      "name": "EntryAbility",
+      "srcEntry": "./ets/EntryAbility.ets",
+      "label": "$string:app_name",
+      "icon": "$media:magpie",
+      "startWindowIcon": "$media:magpie",
+      "startWindowBackground": "$color:start_background",
+      "launchType": "singleton",
+      "exported": true,
+      "skills": [{ "entities": ["entity.system.home"], "actions": ["ohos.want.action.home"] }]
+    }, {
+      "name": "PanelAbility",
+      "srcEntry": "./ets/PanelAbility.ets",
+      "startWindowIcon": "$media:magpie",
+      "startWindowBackground": "$color:start_background",
+      "launchType": "singleton",
+      "exported": false,
+      "excludeFromMissions": true
+    }],
+    "requestPermissions": [
+      { "name": "ohos.permission.INTERNET" },
+      { "name": "ohos.permission.RUNNING_LOCK" },
+      { "name": "ohos.permission.FILE_ACCESS_PERSIST" }
+    ]
+  }
+}
