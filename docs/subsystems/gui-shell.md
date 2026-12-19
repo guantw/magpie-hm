@@ -79,7 +79,9 @@ the HAP skips the desktop release feed. The [window adapter](../../internal/gui/
 checks the listener address and exposes native capabilities to the private
 window. The [HAP asset overlay](../../build/ohos/assets.cjs) wraps the
 desktop update rows at build time. It requires both boundaries to be
-unique and ordered. Desktop builds still embed the unmodified rows.
+unique and ordered. Channel builds stage the version in the manifest
+and add the channel, build date, upstream revision and version code to
+About. Desktop builds still embed the unmodified rows.
 
 The HAP also owns [Bun for provider plugins](provider-plugins.md#harmonyos-pc).
 Only the packaged runtime is used by the gateway's plugin host.
