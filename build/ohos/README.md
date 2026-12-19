@@ -54,13 +54,28 @@ same SDK if the public index is unavailable.
 | `nightly` | At 04:17 UTC+8 daily, sync the mirror and rebase the port. Replace the previous pre-release after checking the new download. |
 | `weekly` | At 10:17 UTC+8 Saturday, rebuild the latest successful Nightly of this cycle from the past seven days. Retain the dated branch, tag and ordinary release. |
 
-Scheduled builds wait for the first manual publication. Keep Issues
-enabled for conflict reports. A failed rebase leaves the published
-Nightly in place. Resolve the paths on `nightly`, preserving release
-fixes and pending port changes, then close the tracking issue to resume.
-The mirror can advance during the pause. Retry a missed Weekly manually
-with `weekly` before the next Saturday. If the week has no eligible
-Nightly, fix the build and rerun `nightly` first.
+Scheduled builds wait for the first manual publication. Retry a missed
+Weekly manually with `weekly` before the next Saturday. If the week has
+no eligible Nightly, fix the build and rerun `nightly` first.
+
+### Resume a paused Nightly
+
+Keep Issues enabled. A rebase conflict leaves the published Nightly in
+place. While the bot's issue is open, the mirror can advance and `check`
+can preview the resolution without publishing.
+
+1. Review the conflicting changes on the fork's `nightly` branch. For
+   the **first Nightly after a release**, merge the latest formal release
+   tag (`hm-0.1.X.0`) into `nightly` if it is absent from its history.
+   Keep the release fixes and pending Nightly changes. A squash or
+   cherry-pick loses the ancestry the planner uses to recognize this fix.
+2. Integrate the current mirror `main` into `nightly`. For that first
+   Nightly use a merge so the release commit stays reachable. For a
+   regular daily conflict, rebase the port on the mirror as usual.
+   Review the combined diff and run the checks for the affected areas.
+3. Push the resolved `nightly` and run `check` on it. After a clean
+   preview, close the tracking issue to resume the next scheduled run.
+   Leave the mirror, published tags and original Weekly snapshots intact.
 
 ### Release a fixed Weekly
 
