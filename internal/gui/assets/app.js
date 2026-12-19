@@ -4793,7 +4793,7 @@ function cliBehindOnce() {
 let configBlockedAsked = false;
 const configBlockedAsk = (p) => mode !== "panel" && p && import("./cfgblocked.js").then(() => window.cfgBlockedAsk(p));
 async function whatsNewOnce() {
-  if (whatsNewAsked || mode === "panel" || document.hidden || !$("#modal").hidden) return;
+  if (window.bootPrefs?.bundleManager || whatsNewAsked || mode === "panel" || document.hidden || !$("#modal").hidden) return;
   whatsNewAsked = true;
   const w = await api(updatePath("whatsnew")).catch(() => null);
   // something else opened meanwhile: the notes wait for the next load
@@ -19918,7 +19918,12 @@ function renderSettings() {
   modDraw("renderPanelKey", () => import("./panelkey.js"), () => renderPanelKey(s));
   // the Dock is the Mac's; the tray and the login item the app's
   $("#dockRow").hidden = !document.body.classList.contains("mac");
-  $("#traySegs").parentElement.hidden = $("#loginSegs").parentElement.hidden = web;
+  $("#loginSegs").parentElement.hidden = web;
+  if (window.bootPrefs?.nativeWindow) {
+    $("#traySegs").parentElement.classList.remove("app-only");
+    $("#gatewayPauseRow").classList.remove("app-only");
+  }
+  $("#traySegs").parentElement.hidden = web && !window.bootPrefs?.nativeWindow;
   $("#dockSegs").replaceChildren(segs([["off", t("Hide")], ["window", t("With window")], ["on", t("Show")]],
     dockChoice(s), (v) => savePrefs({ ...keep, dock: v === "on", dockWindow: v === "window", dockNever: v === "off" })));
   // a closed window's webview let go (#580): the app's windows alone

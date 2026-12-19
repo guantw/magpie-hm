@@ -159,7 +159,12 @@ func httpsRoutes(mux *http.ServeMux, w Windows) {
 			fail(rw, err)
 			return
 		}
-		p := filepath.Join(downloads(), "magpie-ca.crt")
+		dir, err := exportDirectory(w)
+		if err != nil {
+			fail(rw, err)
+			return
+		}
+		p := filepath.Join(dir, "magpie-ca.crt")
 		if err := mtls.WriteFile(p, b, 0o644); err != nil {
 			fail(rw, err)
 			return

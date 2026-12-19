@@ -143,7 +143,7 @@ func StartWeb(addr, version string) (*Web, error) {
 		w.BoxLink = gateway.LazyCatURL() + "/"
 	}
 	w.srv = &http.Server{
-		Handler:           webServed(port, key, where, box, Handler(webHost{quit}, startBackend())),
+		Handler:           webServed(port, key, where, box, startWebPage(w.Addr, quit)),
 		ReadHeaderTimeout: 30 * time.Second,
 	}
 	go w.srv.Serve(ln)
@@ -155,8 +155,10 @@ func StartWeb(addr, version string) (*Web, error) {
 		}
 		return false
 	}
-	updates.start()
-	news.start()
+	if update.BundleManager() == "" {
+		updates.start()
+		news.start()
+	}
 	return w, nil
 }
 
@@ -805,7 +807,7 @@ func isWeb(w Windows) bool { _, ok := w.(browserTab); return ok }
 
 // ownWeb: the page is `magpie web`'s own (its gateway mode, its restart
 // to update), not the app's served to a browser.
-func ownWeb(w Windows) bool { _, ok := w.(webHost); return ok }
+func ownWeb(w Windows) bool { _, ok := w.(webHost); return ok || hasShell(w) }
 
 // onePort hands the gateway's client routes (gateway.ClientPath: /v1/…,
 // /v1beta/…, /mcp/…) on the page's port to the gateway, so the page and the

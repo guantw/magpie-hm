@@ -646,6 +646,9 @@ func (u *updater) refreshLatest(s settings.Settings) {
 // already downloaded checks too: a newer one out since takes its place
 // when it gives way (givesWay).
 func (u *updater) begin() bool {
+	if update.BundleManager() != "" {
+		return false
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.state == "checking" || u.state == "downloading" {
@@ -963,6 +966,9 @@ func (u *updater) json() updateJSON { return u.jsonIn("") }
 // Notes held in another language are asked for again in lang, at most
 // once a minute; the page's next look has them.
 func (u *updater) jsonIn(lang string) updateJSON {
+	if manager := update.BundleManager(); manager != "" {
+		return updateJSON{Current: Version, Run: runStarted, Stuck: "package", Packaged: &packagedJSON{Manager: manager}}
+	}
 	busy, handover := restartBusy(), handsOver()
 	hook := update.UpdateHook() // settings.json is read outside u.mu
 	u.mu.Lock()

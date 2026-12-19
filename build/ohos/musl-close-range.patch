@@ -1,0 +1,21 @@
+--- a/src/misc/syscall.c
++++ b/src/misc/syscall.c
+@@ -4,0 +5,3 @@
++#include <errno.h>
++#include <fcntl.h>
++#include <sys/resource.h>
+@@ -19,0 +23,14 @@
++	/* Bun marks inherited descriptors close-on-exec at startup. HarmonyOS
++	 * apps can do that with fcntl, but cannot call Linux close_range. */
++	if (n == SYS_close_range) {
++		enum { CLOEXEC = 1U << 2 };
++		struct rlimit lim;
++		if ((unsigned)c != CLOEXEC) return __syscall_ret(-ENOSYS);
++		if ((unsigned)b < (unsigned)a) return __syscall_ret(-EINVAL);
++		if (getrlimit(RLIMIT_NOFILE, &lim)) return -1;
++		for (unsigned fd = (unsigned)a; fd <= (unsigned)b && fd < lim.rlim_cur; fd++) {
++			if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 && errno != EBADF)
++				return -1;
++		}
++		return 0;
++	}

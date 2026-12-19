@@ -76,6 +76,11 @@ func backupRoutes(mux *http.ServeMux, w Windows) {
 		if in.AgentFiles {
 			backup.WithAgentFiles(&b)
 		}
+		dir, err := exportDirectory(w)
+		if err != nil {
+			fail(rw, err)
+			return
+		}
 		var mv *provider.SignInsMove
 		if in.SignIns && in.MoveSignIns {
 			if mv, err = provider.MoveSignIns(b.SignIns); err != nil {
@@ -89,7 +94,6 @@ func backupRoutes(mux *http.ServeMux, w Windows) {
 			fail(rw, err)
 			return
 		}
-		dir := downloads()
 		name := filepath.Join(dir, "magpie-"+time.Now().Format("2006-01-02")+backup.Ext)
 		for i := 2; ; i++ { // never over an earlier one
 			if _, err := os.Stat(name); err != nil {
@@ -234,7 +238,7 @@ func backupRoutes(mux *http.ServeMux, w Windows) {
 			})
 		case "choose": // a folder from the system's picker, checked writable
 			var dir string
-			if dir, err = w.ChooseFolder("Choose a folder for backups"); err == nil && dir != "" {
+			if dir, err = chooseDirectory(w, "backup", "Choose a folder for backups"); err == nil && dir != "" {
 				if err = writable(dir); err == nil {
 					err = set(func(c *backup.AutoConfig) { c.Dir = dir })
 				}

@@ -942,11 +942,11 @@ let webPageState = null, webPagePort = null;
 function renderWebPage(asked) {
   const head = $("#webPageHead"), box = $("#webPageList");
   if (!box) return;
-  head.hidden = box.hidden = web;
-  // in a browser on the page, its passkeys stand in its place (passkeys.js)
+  head.hidden = box.hidden = web && !window.bootPrefs?.nativeWindow;
+  // Keep the page's passkeys in ArkWeb too (passkeys.js).
   if (web) {
     if (!asked) window.renderPasskeys ? renderPasskeys() : import(new URL("passkeys.js", document.baseURI).href).then(() => renderPasskeys(), () => {});
-    return;
+    if (box.hidden) return;
   }
   if (!asked) api("web-page").then((r) => { webPageState = r; renderWebPage(true); }).catch(() => {});
   const s = webPageState;
@@ -1031,8 +1031,8 @@ function remoteSays(m) {
 function renderRemote(asked) {
   const head = $("#remoteHead"), box = $("#remoteList");
   if (!box) return;
-  head.hidden = box.hidden = web;
-  if (web) return;
+  head.hidden = box.hidden = web && !window.bootPrefs?.nativeWindow;
+  if (box.hidden) return;
   if (!asked) api("remote").then((r) => { remoteState = r; renderRemote(true); }).catch(() => {});
   const s = remoteState;
   if (!s) return;

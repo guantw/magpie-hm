@@ -110,10 +110,16 @@ func BunInUse() string {
 	if b := os.Getenv("MAGPIE_BUN"); b != "" {
 		bunMu.Lock()
 		defer bunMu.Unlock()
-		if _, ok := envBunVersion[b]; !ok {
-			envBunVersion[b] = bunReported(b)
+		if version, known := envBunVersion[b]; known {
+			return version
 		}
-		return envBunVersion[b]
+		version := bunReported(b)
+		// A signed HAP may contain Bun but be unable to start its loader.
+		// Only keep a successful probe, so the next page read can retry.
+		if version != "" || update.BundleManager() != "HarmonyOS" {
+			envBunVersion[b] = version
+		}
+		return version
 	}
 	bunMu.Lock()
 	defer bunMu.Unlock()
@@ -128,7 +134,7 @@ func inUseLocked() string {
 	return BunVersion
 }
 
-// envBunVersion is what each $MAGPIE_BUN said it is, asked once.
+// envBunVersion is what each $MAGPIE_BUN reported.
 var envBunVersion = map[string]string{}
 
 var bunVersionRe = lazyre.New(`^\d+\.\d+\.\d+$`)
@@ -139,6 +145,7 @@ func bunReported(exe string) string {
 	defer cancel()
 	out, err := command(ctx, exe, "--version").Output()
 	if err != nil {
+		logBunFailure(exe, err, true)
 		return ""
 	}
 	return strings.TrimSpace(string(out))

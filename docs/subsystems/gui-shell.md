@@ -33,6 +33,62 @@ three.
 | The terminal with no agents | `magpie tui` decides gateway mode as `magpie web` does (`gatewaymode.Decide`: Settings' On or Off, then `--gateway`, a container that runs magpie as its app, no agent found here), and in it leaves the Agents page out, the keys numbering the pages shown. In gateway mode, or with no agent to set, it opens on Providers; it used to quit with "no supported agents found", which left a server or a container with no terminal pages at all (sppp on Discord). The Agents page with no agent on it (gateway mode turned off) says in one line that other computers' agents connect through Remote magpie or `magpie agent config`, and a row's keys do nothing there; `magpie ls` with no agent names `magpie agent config <agent> --gateway`. See `TestNoAgentsOpensOnProviders`, `TestTUIGatewayModeFollowsSettings`, `TestTUIGatewayFlag` and `TestListNoAgentsSaysAgentConfig`. | [`tui.go`](../../internal/tui/tui.go), [`gatewaymode.go`](../../internal/gatewaymode/gatewaymode.go) |
 | The app quitting | A Quit the user chooses (the tray's Quit, the panel's and window's Quit, Command-Q on the Mac) while agents are connected to the gateway this process serves asks first (see [A Quit asks while agents go through magpie](#a-quit-asks-while-agents-go-through-magpie)). Closing the window only hides it: magpie stays in the menu bar or the system tray and the gateway keeps serving, on Windows too. | [`quitask.go`](../../internal/gui/quitask.go), [`quitask_app.go`](../../internal/gui/quitask_app.go), [`quitask.js`](../../internal/gui/assets/quitask.js) |
 
+## HarmonyOS PC
+
+The [2-in-1 HAP](../../build/ohos/README.md) uses ArkWeb and the embedded
+`magpie web --gateway` page. [EntryAbility](../../build/ohos/entry/src/main/ets/EntryAbility.ets)
+owns the status bar icon and a [socket to the child](../../build/ohos/entry/src/main/cpp/launcher.c).
+The launcher uses `posix_spawn` to start the Go gateway from the app's
+private HNP. It passes the sandbox directories as arguments, the control
+socket as stdin and a pipe for startup diagnostics as stderr. The
+[Go entry point](../../main_hap.go) sets the working directory and
+environment before running the CLI in the new process.
+The [HAP web command](../../internal/cli/web_hap.go) attaches a
+[native window](../../internal/gui/web_hap.go) to its private loopback
+listener. The socket carries the sign-in link, tray actions and folder
+picker replies as JSON lines. Only the local window gets the picker,
+Browser access controls and remote window opener. Browser access uses the
+regular keyed [app page](../../internal/gui/apppage.go) on a separate
+listener. Its default is off. The gateway's own port and sharing settings
+are independent.
+
+Closing the window hides it while the status bar icon can reopen it.
+[PanelAbility](../../build/ohos/entry/src/main/ets/PanelAbility.ets)
+loads the existing quick panel independently of the hidden main window.
+Without the tray the window warns that closing stops the gateway. Losing
+the socket starts the normal SIGTERM drain. Restart waits for the old
+child's channels to close and the launcher to reap it before starting
+the next gateway.
+
+The [gateway](../../internal/awake/hold_hap.go) sends its current wake
+mode over the same socket. [GatewayPower](../../build/ohos/entry/src/main/ets/GatewayPower.ets)
+holds the PC idle sleep lock when requested, releases it for forced
+sleep or gateway exit, and uses the main window for screen wakefulness.
+
+The [folder picker](../../build/ohos/entry/src/main/ets/Folders.ets)
+persists access for the configured automatic backup and local plugin
+directories. An export asks for a destination before moving sign-ins
+or issuing a client certificate. Private automatic backups are listed
+in the app so the user can save a copy without sharing the app's files
+directory. For private configuration, data and sync conflicts the
+[folder window](../../build/ohos/entry/src/main/ets/pages/Folder.ets)
+lists names and sizes without following links or sending file contents
+to the page. The gateway version comes from the HAP manifest. The signed
+[package owner](../../internal/update/packaged.go) supplies updates and
+the HAP skips the desktop release feed. The [window adapter](../../internal/gui/web_window.go)
+checks the listener address and exposes native capabilities to the private
+window. The [HAP asset overlay](../../build/ohos/assets.cjs) wraps the
+desktop update rows at build time. It requires both boundaries to be
+unique and ordered. Desktop builds still embed the unmodified rows.
+
+The HAP also owns [Bun for provider plugins](provider-plugins.md#harmonyos-pc).
+Only the packaged runtime is used by the gateway's plugin host.
+
+The launcher logs startup stages, system errors and child exit signals to
+HiLog under `MagpieGateway`. It keeps up to 64 KiB of startup stderr in
+`files/gateway-startup.log` in the app sandbox, replacing it on the next
+launch. The sign-in link travels separately over the private socket.
+
 ## Agent installation
 
 The Agents page reads `GET /api/agents/install` as an object with `agents`,
