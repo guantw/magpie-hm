@@ -107,30 +107,9 @@ unchanged.
 
 ## Porting rules
 
-- Start with the upstream entry point and its callers. Keep one gateway,
-  routing engine, plugin protocol and UI. Put ArkTS, C, packaging and
-  toolchain changes here. Keep Go platform implementations in tagged
-  `*_hap.go` files next to their package, with desktop defaults intact.
-- Use a narrow capability check or call in shared code. Keep the diff
-  local to the behavior it changes. Avoid formatting neighboring code,
-  duplicating upstream functions or scattering platform name checks.
-  The native window alone receives folder and app controls. A browser
-  on a loopback URL does not qualify by address alone.
-- For the large desktop update block, [assets.cjs](assets.cjs) wraps
-  the existing rows in a temporary Go embed overlay. Preserve the
-  upstream body. Require unique, ordered boundaries and check the
-  generated JavaScript. Never rewrite tracked files during a build.
-  Keep vendor patches next to the pinned dependency recipe and apply
-  them in staging. Stop on a mismatch.
-- Review the diff against the integrated upstream commit for every port
-  change. Explain any new shared hook, check its desktop fallback and
-  remove it when upstream supplies an equivalent. Never resolve future
-  conflicts by automatically selecting one side or dropping a test.
-- Run the compatibility checks and unsigned build. If upstream renames
-  a check, confirm the replacement covers the same behavior. Keep device
-  checks for the status bar, background operation and HNP execution
-  separate from host results. Preserve the bundle ID, private data paths
-  and ordinary sandbox. Assess new permissions separately.
+Follow the [HarmonyOS maintenance rules](AGENTS.md) for platform changes,
+including shared code and workflows. Use the [regression guide](TESTING.md)
+to select host checks, package inspections and device scenarios.
 
 ## Plugin runtime
 
@@ -165,39 +144,6 @@ means the system denied both the launch and the subsequent execute
 access check. A probe exit code or signal means the process started.
 If the gateway itself fails to start, check for `start HNP gateway` and
 confirm that the HAP contains `hnp/arm64-v8a/magpie.hnp`.
-
-## Share two models that have the same upstream ID
-
-1. In Providers, add each base URL and its API key. Fetch the models and
-   select the ones to serve.
-2. In Routing groups, create a group for each public ID. For example, put
-   `east/vendor-same` in `public-fast` and `west/vendor-same` in
-   `public-deep`. Turn off automatic groups if the extra `auto/` entries
-   are unwanted.
-3. For plain IDs, choose Settings → Network and sharing → Model ids without
-   the provider → Only. This changes the **whole gateway**. Keep Model name
-   in replies at The model asked for. Per-key Model names are a different
-   option. They rename list entries and incoming requests but can leave
-   the resolved ID in replies.
-4. In Gateway, enable local network sharing when needed. Issue a separate
-   gateway key for each client and restrict its models to the two groups.
-   Keep the provider keys and the management page private.
-5. On a second machine, set `BASE` to the shared gateway's URL including
-   `/v1` and `KEY` to the client key. Use a trusted network or configure
-   TLS before sending credentials across an untrusted link.
-
-```sh
-curl --fail "$BASE/models" -H "Authorization: Bearer $KEY"
-curl --fail "$BASE/chat/completions" -H "Authorization: Bearer $KEY" \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"public-fast","messages":[{"role":"user","content":"Hello"}],"stream":true}'
-```
-
-Check that the two public IDs are listed, each reaches its own upstream,
-and disabling the client key blocks further calls. Repeat with the PC
-window hidden, after reopening it from the status bar and after a full
-restart. Check that quitting from the status bar releases the gateway
-port. A build alone cannot verify these device behaviors.
 
 ## Scope
 

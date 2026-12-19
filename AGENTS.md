@@ -10,7 +10,7 @@ semantic change description, and review rules.
 ## Code standards
 
 Write and review changes against the [code standards](docs/code-standards.md).
-For HarmonyOS changes also follow the [porting rules](build/ohos/README.md#porting-rules).
+For all HarmonyOS work, including shared code, workflows and docs, follow the [porting rules](build/ohos/AGENTS.md).
 
 ## Translations
 
