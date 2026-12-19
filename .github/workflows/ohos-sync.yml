@@ -8,13 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Check runs a read-only rebase preview without building
+        description: Check previews the rebase. Notes previews the candidate release notes. Neither builds a HAP.
         type: choice
-        options: [check, nightly, weekly, candidate, publish]
+        options: [check, notes, nightly, weekly, candidate, publish]
         default: check
         required: true
       weekly:
-        description: Candidate source (weekly-YYYYMMDD). Leave empty for the first release.
+        description: Source for notes or candidate (weekly-YYYYMMDD). Leave empty for the first release.
         type: string
       draft_id:
         description: Only for publish. The approved candidate's numeric draft ID.
@@ -42,7 +42,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Check Nightly conflict recovery
+      - name: Check Nightly recovery and release notes
         run: python3 -B build/ohos/test_release.py
       - name: Resolve the exact revision and release cycle
         id: plan

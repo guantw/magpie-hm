@@ -49,6 +49,7 @@ same SDK if the public index is unavailable.
 | Operation | Source and result |
 | --- | --- |
 | `check` | Preview the rebase in the runner without pushing, building, opening issues or publishing. |
+| `notes` | Preview [release notes and the Git review](CHANGESETS.md) from the candidate source without building or creating a draft. |
 | `candidate` | Prepare a draft from the selected `weekly-YYYYMMDD` branch head, including fixes. For the first release only, leave the source blank to build `nightly`. |
 | `publish` | Publish the approved draft by numeric ID, set Latest and start the new cycle's Nightly in the same run. |
 | `nightly` | At 04:17 UTC+8 daily, sync the mirror and rebase the port. Replace the previous pre-release after checking the new download. |
@@ -82,14 +83,15 @@ can preview the resolution without publishing.
 1. Pick any retained weekly branch. Add the fixes there, retaining its
    original snapshot as an ancestor. Merge newer upstream changes or
    pick individual fixes as needed. The original Weekly tag stays put.
-2. Run `candidate` with that branch name. The [build](../../.github/workflows/ohos-build.yml)
+2. Use `notes` to review the [changesets](CHANGESETS.md) and patch differences.
+   Run `candidate` with the same source. The [build](../../.github/workflows/ohos-build.yml)
    runs [compatibility checks](verify.sh), stages the release version,
    and checks the launcher and private HNP. Find the draft and numeric
    ID in the Actions summary. Sign a copy for device use.
 3. If fixes are needed, update the branch and make another candidate.
-   Once satisfied, edit the draft on GitHub. Replace the placeholder
-   with HarmonyOS change bullets. Keep the hidden build metadata and
-   the original unsigned asset. Save as draft.
+   Review the generated HarmonyOS bullets on GitHub. Edit the draft
+   as needed, keeping its hidden metadata and the original unsigned
+   asset. Save any edits as a draft.
 4. Run `publish` with the approved draft ID. The [release job](release.py)
    checks the commit and asset digest, then publishes that same file.
    The next Nightly starts with the released fixes and reconciles any

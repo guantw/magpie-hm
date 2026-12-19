@@ -13,6 +13,8 @@ UPSTREAM = "yetone/magpie"
 MARK = "<!-- ohos-build "
 BLOCKED = "<!-- ohos-sync-conflict -->"
 PLACEHOLDER = "请在发布前逐条填写鸿蒙变更"
+CHANGES = "build/ohos/changes/"
+KINDS = {"breaking": "不兼容变更", "support": "新增适配", "fix": "问题修复", "improve": "体验优化"}
 TEMP = Path(os.environ.get("RUNNER_TEMP", "/tmp"))
 
 
@@ -60,7 +62,89 @@ def title(build):
     return name
 
 
-def notes(build, stable):
+def changesets(build, stable):
+    # Read both trees by revision. The runner checks out nightly even when
+    # the candidate comes from a much older Weekly.
+    start = stable["commit"] if stable else build["upstream"]
+    source = build["commit"]
+    files = git("diff", "--no-renames", "--name-status", "-z", start, source, "--", CHANGES).split("\0")
+    groups = {kind: [] for kind in KINDS}
+    audit, added = [], []
+    for status, path in zip(files[::2], files[1::2]):
+        if status != "A":
+            audit.append(f"- ⚠️ 已发布的记录被修改或移除，请核对历史版本 · `{path}`")
+            continue
+        text = git("show", f"{source}:{path}") if path.endswith(".md") else ""
+        entry = re.fullmatch(r"---\ntype: ([a-z]+)\narea: ([a-z0-9-]+)\n---\n\n(\S[^\n]*)", text)
+        if not entry or entry[1] not in KINDS or MARK in text:
+            audit.append(f"- ⚠️ 格式有误，未收录 · `{path}`")
+            continue
+        kind, area, message = entry.groups()
+        groups[kind].append("- " + message)
+        added.append(path)
+        audit.append(f"- {KINDS[kind]} · {area} · `{path}`")
+    sections = [f"#### {KINDS[kind]}\n\n" + "\n".join(items)
+                for kind, items in groups.items() if items]
+    if not sections and build["channel"] == "Release":
+        audit.append("- 未找到可用的新条目。请核对差异，并在发布前补充正式版说明。")
+    return "\n\n".join(sections) or "- " + PLACEHOLDER, audit, added
+
+
+def patch_changes(build, stable, added):
+    def paths(base, head):
+        names = git("diff", "--no-renames", "--name-only", "-z", base, head,
+                    "--", ".", f":(exclude){CHANGES}**")
+        return set(names.split("\0")) - {""}
+
+    # Compare the net patch for each file against its own upstream.
+    # Zero context and patch-id ignore line shifts during a rebase.
+    def patch_id(revision, path):
+        patch = subprocess.check_output(["git", "--literal-pathspecs", "diff", "--binary", "-U0",
+                                         revision["upstream"], revision["commit"], "--", path])
+        return subprocess.check_output(["git", "patch-id", "--verbatim"], input=patch)
+
+    current = paths(build["upstream"], build["commit"])
+    if not stable:
+        return {"新增补丁": current}
+    previous = paths(stable["upstream"], stable["commit"])
+    upstream = paths(stable["upstream"], build["upstream"])
+    touched = upstream | paths(stable["commit"], build["commit"])
+    changed = {path for path in previous & current & touched
+               if patch_id(stable, path) != patch_id(build, path)}
+    # Commit membership is a review hint only. A squash or a later edit
+    # can separate an entry from the implementation it describes.
+    covered = set()
+    if added:
+        commits = git("log", "--format=%H", "--diff-filter=A", "--no-renames",
+                      f"{build['upstream']}..{build['commit']}", "--", *added)
+        if commits:
+            names = run("git", "diff-tree", "--stdin", "-r", "--no-commit-id", "--name-only", "-z",
+                        data=commits + "\n")
+            covered = set(names.split("\0"))
+    unmatched = {p for p in (previous ^ current) | changed if p not in covered
+                 and not p.endswith(".md") and not p.startswith(".github/workflows/")}
+    return {"需核对 · 未与新条目一同提交的文件": unmatched, "新增补丁": current - previous,
+            "调整补丁": changed, "移除补丁": previous - current,
+            "上游也修改过的适配文件": upstream & (previous | current)}
+
+
+def review(build, stable):
+    port, records, added = changesets(build, stable)
+    baseline = tag(stable) if stable else "首版"
+    sections = []
+    if build["channel"] == "Release":
+        sections.extend(["## 正式版说明预览 · " + build["version"], notes(build, stable, port), "---"])
+    sections.extend([f"## 鸿蒙适配审核 · {baseline} → `{build['commit'][:12]}`",
+                     f"上游基线 `{build['upstream'][:12]}`。请核对功能差异表、遗漏的修改和历史版本中的修复。",
+                     "### 变更记录\n\n" + ("\n".join(records) or "暂无新增条目。")])
+    for label, paths in patch_changes(build, stable, added).items():
+        if paths:
+            sections.append(f"### {label}（{len(paths)}）\n\n" +
+                            "\n".join("    " + path for path in sorted(paths)))
+    return "\n\n".join(sections)
+
+
+def notes(build, stable, port=None):
     upstream = build["upstream"]
     if stable:
         base = stable["upstream"]
@@ -69,13 +153,13 @@ def notes(build, stable):
         changes = f"[{upstream[:12]}](https://github.com/{UPSTREAM}/commit/{upstream})"
     if build["channel"] == "Release":
         intro = ""
-        port = "- " + PLACEHOLDER
+        if port is None:
+            port, _, _ = changesets(build, stable)
     else:
         intro = "此版本由 GitHub Actions 自动构建。\n\n"
         port = f'沿用 [正式版 {stable["version"]}](https://github.com/{REPO}/releases/tag/{tag(stable)}) 的鸿蒙适配。'
     return (f"{intro}### 上游更新\n\nMagpie {changes}\n\n### 鸿蒙适配\n\n{port}\n\n"
-            "### 安装说明\n\n本版本提供未签名 HAP，请自行签名后安装。\n\n"
-            f"{MARK}{json.dumps(build, separators=(',', ':'))} -->")
+            "### 安装说明\n\n本版本提供未签名 HAP，请自行签名后安装。")
 
 
 def next_version(channel, history, stable):
@@ -235,6 +319,8 @@ def plan(operation):
                     return
         source = nightly_source(stable, previous, head, main, preview)
         git("merge-base", "--is-ancestor", main, source)
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+            print(review(dict(channel="Nightly", commit=source, upstream=main), stable), file=out)
         if preview:
             print(f"Preview only. Upstream {main}, candidate {source}")
             print(git("diff", "--stat", main, source))
@@ -255,7 +341,7 @@ def plan(operation):
             sys.exit("No successful Nightly from this cycle in the past week")
         source = start = previous["commit"]
         main = previous["upstream"]
-    elif operation == "candidate":
+    elif operation in ("candidate", "notes"):
         channel = "Release"
         if stable:
             branch = os.environ["WEEKLY"]
@@ -277,6 +363,11 @@ def plan(operation):
     build = dict(channel=channel, version=version, code=code, date=today.isoformat(),
                  commit=source, branch=branch, upstream=main, start=start,
                  base=tag(stable) if stable else "")
+    if channel == "Release":
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+            print(review(build, stable), file=out)
+        if operation == "notes":
+            return
     print(json.dumps(build))
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print("build=" + json.dumps(build, separators=(",", ":")), file=out)
@@ -310,8 +401,9 @@ def finish(build):
     options = ["--draft"] if draft else ["--latest=false"]
     if channel == "Nightly":
         options.append("--prerelease")
+    body = notes(build, stable) + f"\n\n{MARK}{json.dumps(build, separators=(',', ':'))} -->"
     print(run("gh", "release", "create", ref, str(artifact), "--repo", REPO, "--target", sha,
-              "--title", title(build), "--notes-file", "-", *options, data=notes(build, stable)))
+              "--title", title(build), "--notes-file", "-", *options, data=body))
     item = next(r for r, b in releases() if r["tag_name"] == ref)
     check_asset(item, build)
     if item["draft"] != draft or item["prerelease"] != (channel == "Nightly"):

@@ -11,7 +11,7 @@ handoff. Distinguish host results, package inspection and device behavior.
 | Change | Check | What it covers |
 | --- | --- | --- |
 | Documentation only | Check the changed links, anchors and tables against the current UI and scripts. | No HAP build needed. |
-| Release planner or workflow | Run `python3 -B build/ohos/test_release.py` and lint changed workflows with `actionlint`. | The Git regression checks the first Nightly after manual conflict resolution. It uses a disposable history and needs no SDK, token or network. |
+| Release planner or workflow | Run `python3 -B build/ohos/test_release.py` and lint changed workflows with `actionlint`. | Disposable Git histories cover Nightly conflict recovery, pinned changesets and patch differences after a rebase. No SDK, token or network is required. |
 | Gateway, plugins or shared UI | Run `OHOS_GO_ROOT=/path/to/go bash build/ohos/verify.sh`. | Selected host Go tests and GUI checks. [verify.sh](verify.sh) also rejects missing and skipped Go tests. Confirm equivalent coverage before replacing a renamed upstream test. |
 | Runtime, packaging, toolchain or staged UI | Run the [unsigned build](README.md#build-an-unsigned-hap) when packaging is in scope. | [build.sh](build.sh) checks generated JavaScript, compiles the HAP paths and compares the packaged launcher, HNP, gateway, Bun, loader and C++ runtime with the build outputs. |
 
@@ -27,6 +27,8 @@ without changing remote branches, opening issues or building. It prints
 a diff summary. Review the resolved files for both the published fixes
 and pending adaptations before following the final steps in the
 [recovery guide](README.md#resume-a-paused-nightly).
+Use [`notes`](CHANGESETS.md) to inspect the selected release source and
+generated bullets without starting the build.
 The [build workflow](../../.github/workflows/ohos-build.yml) runs the host
 checks and unsigned build against the selected source revision.
 
