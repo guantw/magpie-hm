@@ -89,12 +89,17 @@ func mtlsRoutes(mux *http.ServeMux, w Windows) {
 			fail(rw, errOwnCert)
 			return
 		}
+		dest, err := exportDirectory(w)
+		if err != nil {
+			fail(rw, err)
+			return
+		}
 		iss, err := gateway.MTLSStore().Issue(in.Name)
 		if err != nil {
 			fail(rw, err)
 			return
 		}
-		dir, err := mtls.Export(iss, downloads())
+		dir, err := mtls.Export(iss, dest)
 		if err != nil {
 			fail(rw, fmt.Errorf("issued, but the files couldn't be saved, so the certificate is revoked again: %w", err))
 			gateway.MTLSStore().Revoke(iss.Serial)
