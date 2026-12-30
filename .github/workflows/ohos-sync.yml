@@ -36,6 +36,7 @@ jobs:
       issues: write
     outputs:
       build: ${{ steps.plan.outputs.build }}
+      workflow_sha: ${{ steps.plan.outputs.workflow_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,15 +65,43 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  build:
+  # Like ordinary mirror updates, this can proceed even if the rebase
+  # found conflicts. Never check out or run repository code with this token.
+  sync-workflows:
     needs: plan
-    if: needs.plan.outputs.build != ''
+    if: >-
+      !cancelled() && github.repository == 'guantw/magpie-hm' &&
+      github.ref == 'refs/heads/nightly' && needs.plan.outputs.workflow_sha != ''
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment:
+      name: ohos-sync
+      deployment: false
+    steps:
+      - name: Fast-forward main to the checked upstream revision
+        env:
+          GH_TOKEN: ${{ secrets.OHOS_SYNC_TOKEN }}
+          UPSTREAM_SHA: ${{ needs.plan.outputs.workflow_sha }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set OHOS_SYNC_TOKEN in the ohos-sync environment or fast-forward main manually."
+            exit 1
+          fi
+          gh api --method PATCH repos/guantw/magpie-hm/git/refs/heads/main \
+            -f sha="$UPSTREAM_SHA" -F force=false --silent
+
+  build:
+    needs: [plan, sync-workflows]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.build != '' &&
+      (needs.plan.outputs.workflow_sha == '' || needs.sync-workflows.result == 'success')
     uses: ./.github/workflows/ohos-build.yml
     with:
       build: ${{ needs.plan.outputs.build }}
 
   distribute:
     needs: [plan, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

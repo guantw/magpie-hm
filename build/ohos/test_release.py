@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from release import changesets, git, nightly_source, notes, patch_changes
+from release import changesets, git, nightly_source, notes, patch_changes, sync_main
 
 
 @patch.dict(os.environ, GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
@@ -22,6 +22,34 @@ class ReleasePlanning(unittest.TestCase):
         git("add", ".")
         args = [arg for parent in parents for arg in ("-p", parent)]
         return git("commit-tree", git("write-tree"), *args, "-m", "snapshot")
+
+    def test_only_a_live_workflow_change_requests_the_sync_token(self):
+        base = self.snapshot()
+        git("update-ref", "refs/remotes/origin/main", base)
+        Path(".github/workflows").mkdir(parents=True)
+        Path(".github/README.md").write_text("new docs")
+        docs = self.snapshot(base)
+        Path(".github/workflows/test.yml").write_text("on: push")
+        workflow = self.snapshot(docs)
+        output = Path("outputs")
+
+        def local_git(*args):
+            if args[0] == "fetch":
+                return git("fetch", "--quiet", ".", upstream)
+            return git(*args)
+
+        with patch.dict(os.environ, GITHUB_OUTPUT=str(output)), \
+                patch("release.git", local_git), patch("release.api") as api:
+            upstream = docs
+            self.assertEqual(sync_main(preview=False), docs)
+            api.assert_called_once_with("merge-upstream", "POST", branch="main")
+            api.reset_mock()
+            upstream = workflow
+            self.assertEqual(sync_main(preview=True), workflow)
+            self.assertFalse(output.exists())
+            self.assertEqual(sync_main(preview=False), workflow)
+            self.assertEqual(output.read_text(), f"workflow_sha={workflow}\n")
+            api.assert_not_called()
 
     def test_first_nightly_keeps_the_resolved_release_merge(self):
         def snapshot(text, *parents):

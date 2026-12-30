@@ -46,6 +46,28 @@ unsigned HAPs. The [CI setup](ci-tools.sh) pins both download digests.
 The optional `OHOS_CLT_URL` variable supplies a Huawei CDN link to the
 same SDK if the public index is unavailable.
 
+### Sync upstream workflows
+
+Ordinary updates to `main` use the built-in GitHub token. When the
+upstream diff touches `.github/workflows/`, the planner checks that
+`main` can fast-forward and passes the upstream commit ID to a separate
+job. That job updates only `main` without checking out code. A push with
+a personal token can trigger other workflows that watch `main`.
+
+In repository settings, restrict the `ohos-sync` environment to the
+`nightly` branch. Add `OHOS_SYNC_TOKEN` as an **environment secret**.
+Use a fine-grained personal access token for `guantw/magpie-hm` alone
+with **Contents** and **Workflows** set to **Read and write**. Keep the
+default read-only Metadata permission. The token itself can write other
+branches of this repository. The environment rule limits which runs can
+access it.
+
+If the token is missing or expired, renew the environment secret or
+fast-forward the mirror manually, then run `nightly` again. The `check`
+operation previews the rebase without using the token.
+
+### Channel operations
+
 | Operation | Source and result |
 | --- | --- |
 | `check` | Preview the rebase in the runner without pushing, building, opening issues or publishing. |

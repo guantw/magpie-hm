@@ -283,6 +283,12 @@ def sync_main(preview):
     git("merge-base", "--is-ancestor", "origin/main", upstream)
     if preview:
         return upstream
+    if git("diff", "--name-only", "--no-renames", "origin/main", upstream, "--", ".github/workflows/"):
+        # Only the isolated mirror job can write workflows. Plan against the
+        # exact same commit it will fast-forward to before the HAP build.
+        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            print(f"workflow_sha={upstream}", file=out)
+        return upstream
     api("merge-upstream", "POST", branch="main")
     git("fetch", "--no-tags", "origin", "refs/heads/main")
     main = git("rev-parse", "FETCH_HEAD")
