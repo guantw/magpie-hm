@@ -23,6 +23,7 @@ tools="$DEVECO_SDK_HOME/default/openharmony/toolchains"
 node build/ohos/assets.cjs "$work"
 node --check "$work/app.js"
 node --check "$work/plugins.js"
+node --check "$work/plugininstalled.js"
 python3 build/ohos/bun.py "$work"
 # The HNP version also determines its installation path in the app sandbox.
 version=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).app.versionName' "$stage/AppScope/app.json5")

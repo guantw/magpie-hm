@@ -32,9 +32,13 @@ const plugins = patch("plugins.js", [
       const download = !mine?.bun && mine?.bunVersion !== "";`],
   ['mine?.bun ? t("Installing…") : t("Getting Bun…")', 'download ? t("Getting Bun…") : t("Installing…")'],
   ["if (!mine?.bun) b.title", "if (download) b.title"],
-  ["const es = mine.plugins || [];",
-    `if (!mine.bun && mine.bunVersion === "") body.append(el("p", "pm-empty", "Bun · " + t("Unavailable")));
-    const es = mine.plugins || [];`],
+]);
+
+// Installed replaces the list on each draw, including the empty state.
+const installed = patch("plugininstalled.js", [
+  ["if (!es.length) {",
+    `if (!mine.bun && mine.bunVersion === "") out.push(el("p", "pm-empty", "Bun · " + t("Unavailable")));
+  if (!es.length) {`],
 ]);
 
 // Wrap only the desktop update controls, keeping upstream rows intact.
@@ -77,7 +81,7 @@ const app = js.slice(0, start) + `  const manager = window.bootPrefs?.bundleMana
 ${controls}
   }` + js.slice(end);
 const replacements = {};
-for (const [file, code] of Object.entries({ "app.js": app, "plugins.js": plugins })) {
+for (const [file, code] of Object.entries({ "app.js": app, "plugins.js": plugins, "plugininstalled.js": installed })) {
   const output = path.join(work, file);
   fs.writeFileSync(output, code);
   replacements[path.join(assets, file)] = output;
