@@ -1,0 +1,70 @@
+name: HarmonyOS Release HAP
+
+on:
+  workflow_call:
+    inputs:
+      build:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  hap:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: fromJSON(inputs.build).channel == 'Nightly'
+        with:
+          name: nightly-source
+          path: ${{ runner.temp }}
+      - name: Select the exact release source
+        env:
+          COMMIT: ${{ fromJSON(inputs.build).commit }}
+        run: |
+          if [[ -f "$RUNNER_TEMP/nightly.bundle" ]]; then
+            git bundle unbundle "$RUNNER_TEMP/nightly.bundle"
+          fi
+          git checkout --detach "$COMMIT"
+          [[ $(git rev-parse HEAD) == "$COMMIT" ]]
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ohos-archives
+          key: ohos-macos-arm64-${{ hashFiles('build/ohos/ci-tools.sh') }}
+      - name: Install the HarmonyOS SDK and Go toolchain
+        env:
+          OHOS_CLT_URL: ${{ vars.OHOS_CLT_URL }}
+        run: bash build/ohos/ci-tools.sh
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/magpie/ohos
+          key: ohos-runtime-arm64-${{ hashFiles('build/ohos/bun.py', 'internal/plugin/bun.go') }}
+      - name: Check gateway and plugin compatibility
+        run: bash build/ohos/verify.sh
+      - name: Build and inspect the unsigned Release HAP
+        env:
+          OHOS_BUILD: ${{ inputs.build }}
+        run: |
+          bash build/ohos/build.sh "$RUNNER_TEMP/magpie-unsigned.hap"
+          git diff --exit-code HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-hap
+          retention-days: 1
+          path: ${{ runner.temp }}/magpie-unsigned.hap
+          if-no-files-found: error
+          compression-level: 0
